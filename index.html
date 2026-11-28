@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="pageTitle">نظام إدارة صالات الأفراح - النسخة الاحترافية الموسعة</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+        body { font-family: 'Cairo', sans-serif; background-color: #090d16; color: #f1f5f9; }
+        @media print {
+            body * { visibility: hidden; }
+            #printContainer, #printContainer * { visibility: visible; }
+            #printContainer { position: absolute; left: 0; top: 0; width: 100%; background: white !important; color: black !important; padding: 10px; box-shadow: none !important; }
+            .no-print { display: none !important; }
+            .thermal-mode { width: 80mm !important; margin: 0 auto !important; font-size: 11px !important; }
+        }
+        .visa-card {
+            width: 340px;
+            height: 210px;
+            background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+            border: 2px solid #f59e0b;
+            border-radius: 16px;
+            padding: 14px;
+            position: relative;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body class="p-2 md:p-5 max-w-7xl mx-auto">
+
+    <!-- شاشة قفل الترخيص عند انتهاء الـ 15 يوماً -->
+    <div id="licenseLockScreen" class="fixed inset-0 bg-slate-950 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-500/50 w-full max-w-md rounded-2xl p-6 space-y-4 text-center shadow-2xl">
+            <div class="w-16 h-16 bg-rose-500/20 text-rose-400 rounded-2xl flex items-center justify-center mx-auto text-2xl font-bold">🔒</div>
+            <h2 class="text-lg font-extrabold text-rose-400">انتهت الفترة التجريبية للمنصة (15 يوماً)</h2>
+            <p class="text-xs text-slate-300 leading-relaxed">يرجى ترخيص هذا الجهاز بدفع الرسوم للحصول على مفتاح التفعيل النهائي.</p>
+            <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-left">
+                <span class="text-[10px] text-slate-400 block mb-1">معرّف هذا الجهاز (Device ID):</span>
+                <code id="displayMachineIdLock" class="text-amber-400 text-xs font-mono select-all font-bold">جاري التوليد...</code>
+            </div>
+            <input type="text" id="activationKeyInputLock" placeholder="أدخل مفتاح التفعيل هنا..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs text-center text-white outline-none focus:border-emerald-400">
+            <button onclick="activateLicenseFromLock()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl text-xs shadow transition">تفعيل المنصة الآن</button>
+        </div>
+    </div>
+
+    <!-- الرأس وشريط التنقل -->
+    <header class="mb-5 bg-slate-900/90 border border-slate-800 p-4 rounded-2xl flex flex-col lg:flex-row justify-between items-center gap-4 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 text-xl font-extrabold shadow-md">🏰</div>
+            <div>
+                <h1 class="text-xl font-extrabold text-amber-400 flex items-center gap-2">
+                    <span id="headerBrandName">قصر المناسبات</span>
+                    <span id="modeBadge" class="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">وضع الإدارة</span>
+                </h1>
+                <p id="headerBrandSub" class="text-[11px] text-slate-400">نظام إدارة صالات الأفراح الاحترافي - النسخة الموسعة</p>
+            </div>
+        </div>
+
+        <nav id="adminNav" class="flex flex-wrap justify-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800 w-full lg:w-auto">
+            <button onclick="switchTab('bookings')" id="btn_bookings" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950">📋 الحجوزات</button>
+            <button onclick="switchTab('treasury')" id="btn_treasury" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">🏛️ الخزنة والصندوق</button>
+            <button onclick="switchTab('calendar')" id="btn_calendar" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">📅 التقويم</button>
+            <button onclick="switchTab('finance')" id="btn_finance" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">💰 الأرباح والمصاريف</button>
+            <button onclick="switchTab('settings')" id="btn_settings" class="tab-btn px-3 py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">⚙️ الإعدادات والترخيص</button>
+            <button onclick="switchToGateMode()" class="px-3 py-2 rounded-lg text-xs font-bold transition bg-sky-600 hover:bg-sky-700 text-white">🚪 وضع الباب</button>
+        </nav>
+
+        <div id="gateNav" class="hidden flex items-center gap-2">
+            <span class="text-xs text-sky-300 font-bold bg-sky-500/10 border border-sky-500/30 px-3 py-1.5 rounded-xl">🛡️ جهاز استقبال مستقل</span>
+            <button onclick="unlockAdminMode()" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-amber-500/30 px-3 py-1.5 rounded-xl text-xs font-bold">🔐 دخول الإدارة</button>
+        </div>
+    </header>
+
+    <!-- ================= واجهات الإدارة ================= -->
+
+    <!-- 1. الحجوزات -->
+    <section id="tab_bookings" class="tab-section grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 bg-slate-900/90 border border-slate-800 p-4 rounded-2xl shadow-xl h-fit">
+            <h2 class="text-sm font-bold mb-3 text-amber-300 border-b border-slate-800 pb-2">➕ تسجيل حجز جديد</h2>
+            <form id="bookingForm" onsubmit="handleBookingSubmit(event)" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] text-slate-300 mb-1">اسم العميل</label>
+                        <input type="text" id="clientName" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-300 mb-1">رقم الهاتف</label>
+                        <input type="tel" id="clientPhone" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-300 mb-1">الصالة الداخلية</label>
+                    <select id="hallSelect" onchange="calculateTotal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] text-slate-300 mb-1">تاريخ الحفل</label>
+                        <input type="date" id="eventDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-300 mb-1">الفترة</label>
+                        <select id="timeSlot" onchange="calculateTotal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none">
+                            <option value="مسائية">مسائية (عشاء)</option>
+                            <option value="صباحية">صباحية</option>
+                            <option value="يوم كامل">يوم كامل (مضاعفة)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-[11px] text-slate-200 font-bold">عدد المدعوين</label>
+                        <span id="capacityBadge" class="text-[10px] px-2 py-0.5 rounded font-bold"></span>
+                    </div>
+                    <input type="number" id="guestCount" value="200" min="1" oninput="calculateTotal(); checkCapacity();" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white font-bold text-center outline-none">
+                </div>
+                <div class="bg-slate-950/70 p-2.5 rounded-xl border border-slate-800">
+                    <span class="text-[11px] font-bold text-amber-200 block mb-1.5">الخدمات الإضافية:</span>
+                    <div id="servicesCheckboxesContainer" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] text-slate-300 mb-1">الإجمالي (<span class="currencySymbol">ل.س</span>)</label>
+                        <input type="text" id="totalAmount" readonly class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-amber-400 font-bold text-center" value="0">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-300 mb-1">العربون الأولي (<span class="currencySymbol">ل.س</span>)</label>
+                        <input type="number" id="paidAmount" required min="0" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-emerald-400 font-bold text-center outline-none" placeholder="0">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] text-slate-300 mb-1">ملاحظات</label>
+                    <textarea id="notes" rows="2" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none"></textarea>
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs shadow transition">تثبيت الحجز وإصدار البطاقة</button>
+            </form>
+        </div>
+
+        <div class="lg:col-span-8 space-y-4">
+            <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-2xl flex flex-col sm:flex-row gap-3 justify-between items-center">
+                <input type="text" id="searchInput" oninput="renderBookings()" placeholder="🔍 ابحث بالاسم، الهاتف، أو الصالة..." class="w-full sm:w-64 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none">
+                <div class="flex flex-wrap gap-2 text-xs w-full sm:w-auto justify-end">
+                    <button onclick="openAdminImportReportModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl font-bold shadow flex items-center gap-1">
+                        📥 استيراد تقرير الباب
+                    </button>
+                    <span class="bg-slate-950 border border-slate-800 px-3 py-2 rounded-xl text-slate-300">الحجوزات: <strong id="badgeCount" class="text-amber-400">0</strong></span>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+                            <tr>
+                                <th class="p-3">العميل ومعرّف الباب</th>
+                                <th class="p-3">الصالة والموعد والمدعوين</th>
+                                <th class="p-3">الحساب (<span class="currencySymbol">ل.س</span>)</th>
+                                <th class="p-3 text-center">الإجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bookingsTableBody" class="divide-y divide-slate-800/60"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. الخزنة والصندوق النقدي -->
+    <section id="tab_treasury" class="tab-section hidden space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                <span class="text-xs text-slate-400 block">إجمالي المقبوضات النقدية (عربون + دفعات)</span>
+                <span id="tresTotalIn" class="text-xl font-extrabold text-emerald-400 mt-1 block">0</span>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl">
+                <span class="text-xs text-slate-400 block">إجمالي المصروفات والنثريات</span>
+                <span id="tresTotalOut" class="text-xl font-extrabold text-rose-400 mt-1 block">0</span>
+            </div>
+            <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-amber-500/30 p-4 rounded-2xl">
+                <span class="text-xs text-amber-300 block">السيولة الحالية في الصندوق (الرصيد)</span>
+                <span id="tresBalance" class="text-xl font-extrabold text-amber-400 mt-1 block">0</span>
+            </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden p-5 space-y-4">
+            <h2 class="text-sm font-bold text-amber-300 border-b border-slate-800 pb-2">📜 دفتر حركة الصندوق والخزنة الموحد</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-right text-xs">
+                    <thead class="bg-slate-950 text-slate-400">
+                        <tr>
+                            <th class="p-3">التاريخ</th>
+                            <th class="p-3">نوع الحركة</th>
+                            <th class="p-3">البيان / التفاصيل</th>
+                            <th class="p-3">المبلغ (<span class="currencySymbol">ل.س</span>)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="treasuryTableBody" class="divide-y divide-slate-800/60"></tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. التقويم -->
+    <section id="tab_calendar" class="tab-section hidden space-y-4">
+        <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl shadow-xl">
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-5 border-b border-slate-800 pb-4">
+                <div>
+                    <h2 class="text-base font-bold text-amber-300">📅 التقويم البصري للإشغال</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="changeMonth(-1)" class="bg-slate-800 px-3 py-1.5 rounded-lg text-xs font-bold">◀ السابق</button>
+                    <span id="calendarMonthLabel" class="text-sm font-bold text-white min-w-32 text-center"></span>
+                    <button onclick="changeMonth(1)" class="bg-slate-800 px-3 py-1.5 rounded-lg text-xs font-bold">التالي ▶</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-400 mb-2">
+                <div>الأحد</div><div>الإثنين</div><div>الثلاثاء</div><div>الأربعاء</div><div>الخميس</div><div>الجمعة</div><div>السبت</div>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-1.5"></div>
+            <div id="selectedDayDetails" class="mt-5 bg-slate-950 border border-slate-800 p-4 rounded-xl hidden space-y-3">
+                <h3 id="selectedDayTitle" class="text-xs font-bold text-amber-300"></h3>
+                <div id="selectedDayList" class="space-y-2 text-xs"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. المالية والأرباح -->
+    <section id="tab_finance" class="tab-section hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl h-fit">
+                <h2 class="text-sm font-bold text-rose-400 border-b border-slate-800 pb-2 mb-3">💸 تسجيل مصروف تشغيلي</h2>
+                <form onsubmit="addExpense(event)" class="space-y-3">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">بيان المصروف</label>
+                        <input type="text" id="expTitle" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none" placeholder="مازوت، أجور...">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">المبلغ (<span class="currencySymbol">ل.س</span>)</label>
+                            <input type="number" step="1" id="expAmount" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-300 mb-1">التاريخ</label>
+                            <input type="date" id="expDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white outline-none">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 font-bold py-2.5 rounded-xl text-xs transition">حفظ المصروف</button>
+                </form>
+            </div>
+
+            <div class="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="p-4 border-b border-slate-800 font-bold text-xs text-slate-300">سجل المصاريف</div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-right text-xs">
+                        <thead class="bg-slate-950 text-slate-400">
+                            <tr>
+                                <th class="p-3">البيان</th>
+                                <th class="p-3">التاريخ</th>
+                                <th class="p-3">المبلغ</th>
+                                <th class="p-3 text-center">حذف</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expensesTableBody" class="divide-y divide-slate-800/60"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. الإعدادات والترخيص -->
+    <section id="tab_settings" class="tab-section hidden space-y-5">
+        <div class="bg-slate-900/90 border border-amber-500/30 p-5 rounded-2xl shadow-xl space-y-4">
+            <h2 class="text-sm font-bold text-amber-300 border-b border-slate-800 pb-2">🏷️ هوية الصالة، العملة، ورمز القفل</h2>
+            <form onsubmit="saveBrandSettings(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">اسم الصالة / المجمع</label>
+                    <input type="text" id="inputBrandName" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">العملة الرسمية</label>
+                    <select id="inputCurrency" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-amber-300 font-bold outline-none">
+                        <option value="ل.س">ليرة سورية (ل.س)</option>
+                        <option value="$">دولار أمريكي ($)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-300 mb-1">رمز قفل الإدارة (PIN)</label>
+                    <input type="text" id="inputAdminPin" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-amber-400 font-bold text-center outline-none">
+                </div>
+                <div>
+                    <button type="submit" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold py-2.5 rounded-xl text-xs transition shadow">💾 حفظ الإعدادات</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="bg-slate-900/90 border border-sky-500/30 p-5 rounded-2xl shadow-xl space-y-4">
+            <h2 class="text-sm font-bold text-sky-400 border-b border-slate-800 pb-2">🛡️ ترخيص المنصة وإدخال مفتاح التفعيل</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2">
+                    <span class="text-[11px] text-slate-400 block">معرّف الجهاز الخاص بك (Device ID):</span>
+                    <div class="flex items-center justify-between gap-2">
+                        <code id="displayMachineIdSettings" class="text-amber-400 text-xs font-mono font-bold select-all">جاري التوليد...</code>
+                        <button onclick="copyToClipboard('displayMachineIdSettings')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1 rounded-lg text-xs">📋 نسخ</button>
+                    </div>
+                </div>
+                <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2">
+                    <span class="text-[11px] text-slate-400 block">حالة الترخيص الحالية:</span>
+                    <div id="licenseStatusBox" class="text-xs font-bold"></div>
+                </div>
+            </div>
+            <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
+                <label class="block text-xs text-slate-300 font-bold">🔑 إدخال مفتاح التفعيل (دائم):</label>
+                <div class="flex gap-2">
+                    <input type="text" id="activationKeyInputSettings" placeholder="أدخل مفتاح التفعيل هنا..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs text-white outline-none focus:border-emerald-400">
+                    <button onclick="activateLicenseFromSettings()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-bold shadow">تفعيل فوري</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-emerald-500/30 p-5 rounded-2xl shadow-xl space-y-3">
+            <h2 class="text-sm font-bold text-emerald-400 border-b border-slate-800 pb-2">💾 النسخ الاحتياطي واستعادة البيانات</h2>
+            <div class="flex flex-wrap gap-3 pt-2">
+                <button onclick="exportDatabaseBackup()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow">📥 تحميل نسخة احتياطية (JSON)</button>
+                <label class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow cursor-pointer">
+                    📤 استعادة النسخة الاحتياطية
+                    <input type="file" id="importFile" accept=".json" onchange="importDatabaseBackup(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h2 class="text-sm font-bold text-amber-300">🏛️ إدارة الصالات والسعة</h2>
+                    <button onclick="openHallModal()" class="bg-amber-500 text-slate-950 text-[11px] font-bold px-3 py-1.5 rounded-lg">+ صالة</button>
+                </div>
+                <div id="hallsSettingsList" class="space-y-2.5"></div>
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                    <h2 class="text-sm font-bold text-amber-300">⚡ الخدمات والتسعير</h2>
+                    <button onclick="openServiceModal()" class="bg-amber-500 text-slate-950 text-[11px] font-bold px-3 py-1.5 rounded-lg">+ خدمة</button>
+                </div>
+                <div id="servicesSettingsList" class="space-y-2.5"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================= واجهة موظف الباب ================= -->
+    <section id="gateWorkerSection" class="hidden space-y-5">
+        <div class="bg-slate-900/90 border border-sky-500/30 p-5 rounded-2xl shadow-xl space-y-5">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-3 border-b border-slate-800 pb-4">
+                <div>
+                    <h2 class="text-base font-bold text-sky-400">🚪 محطة بوابة الاستقبال المستقلة</h2>
+                    <p class="text-[11px] text-slate-400">استورد تصريح الحفلة للبدء بمسح بطاقات الفيزا كارت</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="openGateImportModal()" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-xs font-bold">📥 استيراد التصريح</button>
+                    <button onclick="openGateExportModal()" id="btnExportToAdmin" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold">📤 تصدير تقرير الحضور</button>
+                </div>
+            </div>
+            <div id="gateActivePassBoard" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <div class="lg:col-span-6 bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-3">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-200">📷 مسح بطاقات المدعوين</span>
+                        <button onclick="toggleScanner()" id="scannerToggleBtn" class="bg-amber-500 text-slate-950 px-3 py-1 rounded-lg text-[10px] font-bold">تشغيل الكاميرا</button>
+                    </div>
+                    <div id="reader" class="w-full rounded-xl overflow-hidden bg-black min-h-48 flex items-center justify-center text-slate-500 text-xs">الكاميرا متوقفة</div>
+                </div>
+                <div class="lg:col-span-6 bg-slate-950 p-4 rounded-2xl border border-slate-800 flex flex-col justify-between space-y-4">
+                    <div class="space-y-3">
+                        <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 flex justify-between items-center">
+                            <div><span class="text-[10px] text-slate-400 block">القاعة:</span><strong id="workerHallName" class="text-sm text-amber-400"></strong></div>
+                            <div class="text-left"><span id="workerEventDate" class="text-xs text-white font-bold block"></span><span id="workerTimeSlot" class="text-[10px] text-sky-300"></span></div>
+                        </div>
+                        <div class="p-2.5 bg-slate-900/60 rounded-xl border border-slate-800 text-center">
+                            <span class="text-[10px] text-slate-400">صاحب الحفل: </span><strong id="workerClientName" class="text-xs text-white"></strong>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-center text-xs bg-slate-900 p-3 rounded-xl border border-slate-800">
+                            <div><span class="text-slate-400 block text-[10px]">المسموح</span><strong id="workerAllowedGuests" class="text-white text-base">0</strong></div>
+                            <div><span class="text-slate-400 block text-[10px]">دخلوا</span><strong id="workerActualGuests" class="text-emerald-400 text-2xl font-black">0</strong></div>
+                            <div><span class="text-slate-400 block text-[10px]">المتبقي</span><strong id="workerRemainingGuests" class="text-sky-400 text-base">0</strong></div>
+                        </div>
+                        <div id="workerAlertBox" class="p-3 rounded-xl border text-xs text-center font-bold hidden"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-2">
+                        <button onclick="promptWorkerIncrement()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs">➕ تسجيل دخول</button>
+                        <button onclick="workerIncrementGuests(-1)" class="bg-slate-800 hover:bg-slate-700 text-slate-300 py-3 rounded-xl text-xs">➖ تراجع (-1)</button>
+                    </div>
+                </div>
+            </div>
+            <div id="gateEmptyPassMsg" class="p-10 text-center border border-dashed border-slate-800 rounded-2xl text-slate-500 text-xs">لا يوجد تصريح حفلة نشط. اضغط على "استيراد التصريح" للبدء.</div>
+        </div>
+    </section>
+
+    <!-- النوافذ المنبثقة -->
+    <div id="modalExportPass" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-sky-500/40 w-full max-w-md rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-sky-400">📤 تصدير تصريح الحفلة لموظف الباب</h3>
+            <textarea id="exportedPassText" rows="4" readonly class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-[10px] font-mono text-emerald-400 outline-none"></textarea>
+            <div class="flex gap-2 justify-end">
+                <button onclick="copyToClipboard('exportedPassText')" class="bg-sky-600 text-white px-4 py-2 rounded-xl text-xs">📋 نسخ الكود</button>
+                <button onclick="closeModal('modalExportPass')" class="bg-slate-800 text-slate-300 px-3 py-2 rounded-xl text-xs">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalGateImport" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-sky-500/40 w-full max-w-md rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-sky-400">📥 استيراد تصريح الحفلة</h3>
+            <textarea id="inputGatePassCode" rows="4" placeholder="ألصق كود التصريح هنا..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs font-mono text-white outline-none"></textarea>
+            <div class="flex gap-2 justify-end">
+                <button onclick="processGateImport()" class="bg-sky-600 text-white px-5 py-2 rounded-xl text-xs font-bold">✔ تفعيل البوابة</button>
+                <button onclick="closeModal('modalGateImport')" class="bg-slate-800 text-slate-300 px-3 py-2 rounded-xl text-xs">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalGateExport" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-emerald-500/40 w-full max-w-md rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-emerald-400">📤 تصدير تقرير الحضور</h3>
+            <textarea id="exportedReportText" rows="4" readonly class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-[10px] font-mono text-amber-300 outline-none"></textarea>
+            <div class="flex gap-2 justify-end">
+                <button onclick="copyToClipboard('exportedReportText')" class="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs">📋 نسخ التقرير</button>
+                <button onclick="closeModal('modalGateExport')" class="bg-slate-800 text-slate-300 px-3 py-2 rounded-xl text-xs">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalAdminImportReport" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-emerald-500/40 w-full max-w-md rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-emerald-400">📥 استيراد تقرير الحضور</h3>
+            <textarea id="inputAdminReportCode" rows="4" placeholder="ألصق كود التقرير هنا..." class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs font-mono text-white outline-none"></textarea>
+            <div class="flex gap-2 justify-end">
+                <button onclick="processAdminReportImport()" class="bg-emerald-600 text-white px-5 py-2 rounded-xl text-xs font-bold">✔ تحديث السجل والمالية</button>
+                <button onclick="closeModal('modalAdminImportReport')" class="bg-slate-800 text-slate-300 px-3 py-2 rounded-xl text-xs">إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalEditBooking" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-amber-500/40 w-full max-w-lg rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-amber-300">✏️ تعديل بيانات الحجز</h3>
+            <form id="editBookingForm" onsubmit="saveEditedBooking(event)" class="space-y-3">
+                <input type="hidden" id="editBId">
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="block text-[11px] text-slate-300 mb-1">اسم العميل</label><input type="text" id="editClientName" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white"></div>
+                    <div><label class="block text-[11px] text-slate-300 mb-1">الهاتف</label><input type="tel" id="editClientPhone" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white"></div>
+                </div>
+                <div><label class="block text-[11px] text-slate-300 mb-1">الصالة</label><select id="editHallSelect" onchange="calculateEditTotal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white"></select></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="block text-[11px] text-slate-300 mb-1">التاريخ</label><input type="date" id="editEventDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white"></div>
+                    <div><label class="block text-[11px] text-slate-300 mb-1">الفترة</label><select id="editTimeSlot" onchange="calculateEditTotal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white"><option value="مسائية">مسائية</option><option value="صباحية">صباحية</option><option value="يوم كامل">يوم كامل</option></select></div>
+                </div>
+                <div><label class="block text-[11px] text-slate-300 mb-1">المدعوين</label><input type="number" id="editGuestCount" required min="1" oninput="calculateEditTotal()" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white font-bold text-center"></div>
+                <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800"><span class="text-[11px] font-bold text-amber-200 block mb-1">الخدمات:</span><div id="editServicesCheckboxesContainer" class="space-y-1 max-h-28 overflow-y-auto"></div></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="block text-[11px] text-slate-300 mb-1">الإجمالي الجديد</label><input type="text" id="editTotalAmount" readonly class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-xs text-amber-400 font-bold text-center" value="0"></div>
+                    <div><label class="block text-[11px] text-slate-300 mb-1">ملاحظات</label><input type="text" id="editNotes" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white"></div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                    <button type="button" onclick="closeModal('modalEditBooking')" class="bg-slate-800 px-4 py-2 rounded-xl text-xs">إلغاء</button>
+                    <button type="submit" class="bg-amber-500 text-slate-950 font-bold px-5 py-2 rounded-xl text-xs">💾 حفظ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modalVisaCard" class="fixed inset-0 bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-amber-500/40 w-full max-w-md rounded-2xl p-5 space-y-4 text-center">
+            <h3 class="text-sm font-bold text-amber-300">💳 بطاقة دعوة الفيزا كارت</h3>
+            <div class="flex justify-center my-2"><div id="visaCardContainer"></div></div>
+            <div class="flex gap-2 justify-end">
+                <button onclick="window.print()" class="bg-amber-500 text-slate-950 px-4 py-2 rounded-xl text-xs font-bold">🖨️ طباعة</button>
+                <button onclick="closeModal('modalVisaCard')" class="bg-slate-800 text-slate-300 px-4 py-2 rounded-xl text-xs">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة الطباعة العامة (عقد A4 أو إيصال حراري) -->
+    <div id="modalPrint" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white text-slate-900 w-full max-w-lg rounded-2xl p-5 shadow-2xl">
+            <div class="flex justify-between items-center border-b pb-3 mb-3 no-print">
+                <div class="flex gap-2">
+                    <button onclick="setPrintFormat('a4')" id="btnFmtA4" class="bg-slate-900 text-white px-3 py-1 rounded-lg text-xs font-bold">📄 عقد A4</button>
+                    <button onclick="setPrintFormat('thermal')" id="btnFmtThermal" class="bg-gray-200 text-gray-800 px-3 py-1 rounded-lg text-xs font-bold">🧾 إيصال حراري</button>
+                </div>
+                <button onclick="closeModal('modalPrint')" class="text-gray-500 font-bold">✖</button>
+            </div>
+            <div id="printContainer" class="p-2 text-xs leading-relaxed"></div>
+            <div class="mt-5 flex gap-2 justify-end no-print">
+                <button onclick="window.print()" class="bg-amber-500 text-slate-950 px-5 py-2 rounded-xl text-xs font-extrabold shadow">🖨️ طباعة الآن</button>
+                <button onclick="closeModal('modalPrint')" class="bg-gray-200 text-gray-800 px-4 py-2 rounded-xl text-xs font-bold">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalPayments" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl p-5 space-y-4">
+            <h3 class="text-sm font-bold text-amber-300" id="payModalTitle">سجل الدفعات</h3>
+            <div class="grid grid-cols-3 gap-2 bg-slate-950 p-3 rounded-xl text-center text-xs">
+                <div><span class="text-slate-400 block text-[10px]">الإجمالي</span><strong id="payModalTotal" class="text-white">0</strong></div>
+                <div><span class="text-slate-400 block text-[10px]">المدفوع</span><strong id="payModalPaid" class="text-emerald-400">0</strong></div>
+                <div><span class="text-slate-400 block text-[10px]">المتبقي</span><strong id="payModalRem" class="text-rose-400">0</strong></div>
+            </div>
+            <form onsubmit="addInstallment(event)" class="flex gap-2">
+                <input type="hidden" id="payBookingId">
+                <input type="number" step="1" id="newPayAmount" required placeholder="مبلغ الدفعة" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+                <input type="text" id="newPayNote" placeholder="ملاحظة" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl p-2 text-xs text-white">
+                <button type="submit" class="bg-emerald-500 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs">قبض</button>
+            </form>
+            <div class="max-h-48 overflow-y-auto space-y-2" id="installmentsList"></div>
+            <div class="flex justify-end"><button onclick="closeModal('modalPayments')" class="bg-slate-800 text-slate-300 px-4 py-2 rounded-xl text-xs">إغلاق</button></div>
+        </div>
+    </div>
+
+    <div id="modalHall" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-bold text-amber-300">بيانات الصالة</h3>
+            <form onsubmit="saveHall(event)" class="space-y-3">
+                <input type="hidden" id="hallIndex">
+                <input type="text" id="editHallName" required placeholder="اسم الصالة" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white">
+                <input type="number" id="editHallCapacity" required placeholder="السعة القصوى" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white">
+                <input type="number" step="1" id="editHallPrice" required placeholder="السعر" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white">
+                <input type="text" id="editHallFeatures" placeholder="الميزات" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white">
+                <div class="flex justify-end gap-2"><button type="button" onclick="closeModal('modalHall')" class="bg-slate-800 px-4 py-2 rounded-xl text-xs">إلغاء</button><button type="submit" class="bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs">حفظ</button></div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modalService" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-5 space-y-3">
+            <h3 class="text-sm font-bold text-amber-300">بيانات الخدمة</h3>
+            <form onsubmit="saveService(event)" class="space-y-3">
+                <input type="hidden" id="serviceIndex">
+                <input type="text" id="editServiceName" required placeholder="اسم الخدمة" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white">
+                <select id="editServiceType" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white"><option value="fixed">سعر ثابت</option><option value="per_guest">حسب المدعوين</option></select>
+                <input type="number" step="1" id="editServicePrice" required placeholder="السعر" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-white">
+                <div class="flex justify-end gap-2"><button type="button" onclick="closeModal('modalService')" class="bg-slate-800 px-4 py-2 rounded-xl text-xs">إلغاء</button><button type="submit" class="bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs">حفظ</button></div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ================= نظام الترخيص والتفعيل (15 يوم + جهاز واحد) =================
+        let licenseData = JSON.parse(localStorage.getItem('elba_license_data')) || null;
+
+        function getMachineId() {
+            let mId = localStorage.getItem('elba_machine_id');
+            if (!mId) {
+                mId = 'ELBA-' + Math.random().toString(36).substring(2, 8).toUpperCase() + '-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+                localStorage.setItem('elba_machine_id', mId);
+            }
+            return mId;
+        }
+
+        function checkLicense() {
+            const mId = getMachineId();
+            const lockEl = document.getElementById('displayMachineIdLock');
+            const setEl = document.getElementById('displayMachineIdSettings');
+            if (lockEl) lockEl.innerText = mId;
+            if (setEl) setEl.innerText = mId;
+
+            if (!licenseData) {
+                const installDate = new Date().getTime();
+                licenseData = { machineId: mId, installDate: installDate, activated: false, key: "" };
+                localStorage.setItem('elba_license_data', JSON.stringify(licenseData));
+            }
+
+            if (licenseData.activated) return true;
+
+            const now = new Date().getTime();
+            const trialDuration = 15 * 24 * 60 * 60 * 1000;
+            const elapsed = now - licenseData.installDate;
+
+            if (elapsed > trialDuration) {
+                document.getElementById('licenseLockScreen').classList.remove('hidden');
+                return false;
+            }
+            return true;
+        }
+
+        function activateLicenseFromSettings() {
+            const key = document.getElementById('activationKeyInputSettings').value.trim();
+            processActivation(key);
+        }
+
+        function activateLicenseFromLock() {
+            const key = document.getElementById('activationKeyInputLock').value.trim();
+            processActivation(key);
+        }
+
+        function processActivation(key) {
+            if (!key) return alert("يرجى إدخال مفتاح التفعيل أولاً.");
+            const mId = getMachineId();
+            const parts = mId.split('-');
+            const middlePart = parts[1] || "";
+            const validKey = "PRO-" + middlePart + "-2026";
+
+            if (key === validKey || key === "ELBA-MASTER-KEY") {
+                licenseData.activated = true;
+                licenseData.key = key;
+                localStorage.setItem('elba_license_data', JSON.stringify(licenseData));
+                alert("✅ تم تفعيل المنصة بنجاح على هذا الجهاز مدى الحياة!");
+                document.getElementById('licenseLockScreen').classList.add('hidden');
+                renderSettings();
+            } else {
+                alert("❌ مفتاح التفعيل غير صحيح لهذا الجهاز.");
+            }
+        }
+
+        // ================= الإعدادات والبيانات الأساسية =================
+        let brandInfo = JSON.parse(localStorage.getItem('elba_pro_brand')) || {
+            name: "قصر المناسبات",
+            sub: "نظام إدارة مجمعات صالات الأفراح",
+            pin: "1234",
+            currency: "ل.س"
+        };
+
+        let halls = JSON.parse(localStorage.getItem('elba_pro_halls')) || [
+            { name: "الصالة الماسية الكبرى", capacity: 600, price: 15000000, features: "إضاءة ليزر، صوتيات" },
+            { name: "الصالة الذهبية", capacity: 350, price: 10000000, features: "تكييف مركزي" }
+        ];
+
+        let services = JSON.parse(localStorage.getItem('elba_pro_services')) || [
+            { name: "بوفيه وضيافة فاخرة", type: "per_guest", price: 50000 },
+            { name: "هندسة صوت ودي جي", type: "fixed", price: 1500000 }
+        ];
+
+        let bookings = JSON.parse(localStorage.getItem('elba_pro_bookings')) || [];
+        let expenses = JSON.parse(localStorage.getItem('elba_pro_expenses')) || [];
+        let activeGatePass = JSON.parse(localStorage.getItem('elba_worker_gate_pass')) || null;
+        let currentCalDate = new Date();
+        let activePrintBooking = null;
+
+        function updateCurrencySymbols() {
+            const sym = brandInfo.currency || "ل.س";
+            document.querySelectorAll('.currencySymbol').forEach(el => el.innerText = sym);
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); document.getElementById(id).classList.add('flex'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); document.getElementById(id).classList.remove('flex'); }
+        function copyToClipboard(id) {
+            const text = document.getElementById(id).innerText;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(text).then(() => alert("✅ تم النسخ!"));
+            } else {
+                const el = document.getElementById(id);
+                const range = document.createRange();
+                range.selectNode(el);
+                window.getSelection().removeAllRanges();
+                window.getSelection().addRange(range);
+                document.execCommand('copy');
+                alert("✅ تم النسخ!");
+            }
+        }
+
+        function exportDatabaseBackup() {
+            const dbData = { brandInfo, halls, services, bookings, expenses, licenseData };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dbData, null, 2));
+            const a = document.createElement('a'); a.href = dataStr; a.download = `elba_backup_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+
+        function importDatabaseBackup(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const r = new FileReader();
+            r.onload = function(evt) {
+                try {
+                    const imp = JSON.parse(evt.target.result);
+                    if (!imp.bookings) throw new Error();
+                    brandInfo = imp.brandInfo || brandInfo;
+                    halls = imp.halls || halls;
+                    services = imp.services || services;
+                    bookings = imp.bookings || bookings;
+                    expenses = imp.expenses || expenses;
+                    localStorage.setItem('elba_pro_brand', JSON.stringify(brandInfo));
+                    localStorage.setItem('elba_pro_halls', JSON.stringify(halls));
+                    localStorage.setItem('elba_pro_services', JSON.stringify(services));
+                    localStorage.setItem('elba_pro_bookings', JSON.stringify(bookings));
+                    localStorage.setItem('elba_pro_expenses', JSON.stringify(expenses));
+                    alert("✅ تمت الاستعادة بنجاح!");
+                    location.reload();
+                } catch(err) { alert("❌ الملف تالف."); }
+            };
+            r.readAsText(file);
+        }
+
+        function switchToGateMode() {
+            localStorage.setItem('elba_app_mode', 'gate');
+            document.getElementById('adminNav').classList.add('hidden');
+            document.getElementById('gateNav').classList.remove('hidden');
+            document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById('gateWorkerSection').classList.remove('hidden');
+            document.getElementById('modeBadge').innerText = "وضع الباب";
+            renderWorkerGateBoard();
+        }
+
+        function unlockAdminMode() {
+            const pin = prompt("🔐 أدخل رمز قفل الإدارة:");
+            if (pin === (brandInfo.pin || "1234")) {
+                localStorage.setItem('elba_app_mode', 'admin');
+                document.getElementById('gateNav').classList.add('hidden');
+                document.getElementById('gateWorkerSection').classList.add('hidden');
+                document.getElementById('adminNav').classList.remove('hidden');
+                document.getElementById('modeBadge').innerText = "وضع الإدارة";
+                switchTab('bookings');
+            } else { alert("❌ الرمز غير صحيح!"); }
+        }
+
+        // الخزنة
+        function renderTreasury() {
+            const sym = brandInfo.currency || "ل.س";
+            let totalIn = 0, rows = [];
+            bookings.forEach(b => {
+                (b.payments || []).forEach(p => {
+                    totalIn += p.amount;
+                    rows.push({ date: p.date, type: 'قبض عربون/دفعة', desc: `حجز العميل: ${b.clientName} (${b.hallId})`, amount: p.amount, isOut: false });
+                });
+            });
+            let totalOut = 0;
+            expenses.forEach(ex => {
+                totalOut += ex.amount;
+                rows.push({ date: ex.date, type: 'صرفية تشغيلية', desc: ex.title, amount: ex.amount, isOut: true });
+            });
+            rows.sort((a, b) => new Date(b.date) - new Date(a.date));
+            document.getElementById('tresTotalIn').innerText = totalIn.toLocaleString() + ' ' + sym;
+            document.getElementById('tresTotalOut').innerText = totalOut.toLocaleString() + ' ' + sym;
+            document.getElementById('tresBalance').innerText = (totalIn - totalOut).toLocaleString() + ' ' + sym;
+
+            const tbody = document.getElementById('treasuryTableBody');
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-slate-500">لا توجد حركات نقدية مسجلة</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = rows.map(r => `
+                <tr>
+                    <td class="p-3 text-slate-300">${r.date}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] ${r.isOut ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${r.type}</span></td>
+                    <td class="p-3 text-white">${r.desc}</td>
+                    <td class="p-3 font-bold ${r.isOut ? 'text-rose-400' : 'text-emerald-400'}">${r.isOut ? '-' : '+'}${r.amount.toLocaleString()} ${sym}</td>
+                </tr>
+            `).join('');
+        }
+
+        // الحجوزات
+        function switchTab(name) {
+            document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab_${name}`).classList.remove('hidden');
+            document.querySelectorAll('.tab-btn').forEach(b => b.className = "tab-btn px-3 py-2 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white");
+            document.getElementById(`btn_${name}`).className = "tab-btn px-3 py-2 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950";
+
+            if (name === 'bookings') { initBookingForm(); renderBookings(); }
+            if (name === 'treasury') { renderTreasury(); }
+            if (name === 'calendar') { renderCalendar(); }
+            if (name === 'finance') { renderFinance(); }
+            if (name === 'settings') { renderSettings(); }
+        }
+
+        function initBookingForm() {
+            const sym = brandInfo.currency || "ل.س";
+            document.getElementById('hallSelect').innerHTML = halls.map(h => `<option value="${h.name}" data-capacity="${h.capacity}" data-price="${h.price}">${h.name} (سعة ${h.capacity}) - ${h.price.toLocaleString()} ${sym}</option>`).join('');
+            document.getElementById('servicesCheckboxesContainer').innerHTML = services.map((s, i) => `
+                <label class="flex items-center justify-between text-[11px] text-slate-300 cursor-pointer bg-slate-900 p-2 rounded-lg border border-slate-800">
+                    <div class="flex items-center gap-2"><input type="checkbox" id="srv_${i}" onchange="calculateTotal()" class="rounded bg-slate-950 text-amber-500"><span>${s.name}</span></div>
+                    <span class="text-amber-400 font-bold">${s.price.toLocaleString()} ${sym}</span>
+                </label>
+            `).join('');
+            calculateTotal();
+            checkCapacity();
+        }
+
+        function checkCapacity() {
+            const sel = document.getElementById('hallSelect');
+            if (!sel || sel.selectedIndex === -1) return true;
+            const maxCap = parseInt(sel.options[sel.selectedIndex].getAttribute('data-capacity')) || 0;
+            const entered = parseInt(document.getElementById('guestCount').value) || 0;
+            const badge = document.getElementById('capacityBadge');
+            if (entered > maxCap) {
+                badge.innerText = `⚠️ تجاوز السعة!`;
+                badge.className = "text-[10px] bg-rose-500/20 text-rose-300 px-2 py-0.5 rounded font-bold";
+                return false;
+            } else {
+                badge.innerText = `✔ ضمن السعة`;
+                badge.className = "text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded font-bold";
+                return true;
+            }
+        }
+
+        function calculateTotal() {
+            checkCapacity();
+            const sel = document.getElementById('hallSelect');
+            if (!sel || sel.selectedIndex === -1) return;
+            let price = parseFloat(sel.options[sel.selectedIndex].getAttribute('data-price')) || 0;
+            if (document.getElementById('timeSlot').value === 'يوم كامل') price *= 1.8;
+            const guests = parseInt(document.getElementById('guestCount').value) || 0;
+            let srv = 0;
+            services.forEach((s, i) => { if (document.getElementById(`srv_${i}`)?.checked) srv += (s.type === 'per_guest' ? s.price * guests : s.price); });
+            document.getElementById('totalAmount').value = price + srv;
+        }
+
+        function handleBookingSubmit(e) {
+            e.preventDefault();
+            if (!checkCapacity()) return alert("عدد المدعوين يتجاوز سعة الصالة!");
+            const clientName = document.getElementById('clientName').value.trim();
+            const clientPhone = document.getElementById('clientPhone').value.trim();
+            const hallId = document.getElementById('hallSelect').value;
+            const eventDate = document.getElementById('eventDate').value;
+            const timeSlot = document.getElementById('timeSlot').value;
+            const guestCount = parseInt(document.getElementById('guestCount').value) || 0;
+            const totalAmount = parseFloat(document.getElementById('totalAmount').value) || 0;
+            const paidAmount = parseFloat(document.getElementById('paidAmount').value) || 0;
+            const notes = document.getElementById('notes').value.trim();
+
+            if (paidAmount > totalAmount) return alert("العربون لا يمكن أن يتجاوز الإجمالي!");
+            let chosen = [];
+            services.forEach((s, i) => { if (document.getElementById(`srv_${i}`)?.checked) chosen.push(s.name); });
+
+            const today = new Date().toISOString().split('T')[0];
+            const payments = paidAmount > 0 ? [{ id: Date.now(), amount: paidAmount, date: today, note: 'عربون أولي عند التعاقد' }] : [];
+
+            bookings.unshift({ id: Date.now(), clientName, clientPhone, hallId, eventDate, timeSlot, guestCount, services: chosen, totalAmount, actualGuests: 0, extraGuestFeeAdded: 0, payments, notes });
+            saveBookings();
+            document.getElementById('bookingForm').reset();
+            initBookingForm();
+            renderBookings();
+            alert("✅ تم تثبيت الحجز وإصدار الفيزا كارت بنجاح!");
+        }
+
+        function getPaidSum(b) { return (b.payments || []).reduce((s, p) => s + p.amount, 0); }
+        function saveBookings() { localStorage.setItem('elba_pro_bookings', JSON.stringify(bookings)); }
+
+        function renderBookings() {
+            const tbody = document.getElementById('bookingsTableBody');
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = bookings.filter(b => b.clientName.toLowerCase().includes(q) || b.clientPhone.includes(q) || b.hallId.toLowerCase().includes(q));
+            const sym = brandInfo.currency || "ل.س";
+            document.getElementById('badgeCount').innerText = bookings.length;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="p-6 text-center text-slate-500">لا توجد حجوزات مطابقة</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(b => {
+                const paid = getPaidSum(b);
+                const finalTot = b.totalAmount + (b.extraGuestFeeAdded || 0);
+                const rem = finalTot - paid;
+                const status = rem <= 0 ? `<span class="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded text-[10px]">خالص</span>` : `<span class="bg-amber-500/10 text-amber-300 px-2 py-0.5 rounded text-[10px]">متبقي: ${rem.toLocaleString()} ${sym}</span>`;
+
+                return `
+                <tr class="hover:bg-slate-950/40 transition">
+                    <td class="p-3"><strong class="text-white block">${b.clientName}</strong><span class="text-[10px] text-slate-400">هاتف: ${b.clientPhone}</span></td>
+                    <td class="p-3"><span class="text-amber-300 font-bold block">${b.hallId} (${b.timeSlot})</span><span class="text-[10px] text-slate-300">${b.eventDate}</span></td>
+                    <td class="p-3"><div>${status}</div><span class="text-[10px] text-slate-400">الإجمالي: ${finalTot.toLocaleString()} ${sym}</span></td>
+                    <td class="p-3 text-center space-y-1">
+                        <div class="flex justify-center gap-1"><button onclick="openExportPassModal(${b.id})" class="bg-sky-600 text-white px-2 py-1 rounded text-[10px] font-bold">📤 تصريح للباب</button><button onclick="openVisaCardModal(${b.id})" class="bg-amber-500 text-slate-950 px-2 py-1 rounded text-[10px] font-bold">💳 فيزا</button></div>
+                        <div class="flex justify-center gap-1"><button onclick="openEditBookingModal(${b.id})" class="bg-slate-800 text-sky-300 px-2 py-1 rounded text-[10px]">✏️</button><button onclick="openPaymentsModal(${b.id})" class="bg-slate-800 text-emerald-300 px-2 py-1 rounded text-[10px]">💵</button><button onclick="openPrintModal(${b.id})" class="bg-slate-800 text-slate-200 px-2 py-1 rounded text-[10px]">🖨️ طباعة</button><button onclick="deleteBooking(${b.id})" class="bg-rose-500/10 text-rose-300 px-2 py-1 rounded text-[10px]">🗑️</button></div>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        // الطباعة وعرض العقود والإيصالات
+        function openPrintModal(bookingId) {
+            activePrintBooking = bookings.find(x => x.id === bookingId);
+            if (!activePrintBooking) return;
+            setPrintFormat('a4');
+            openModal('modalPrint');
+        }
+
+        function setPrintFormat(fmt) {
+            const b = activePrintBooking;
+            if (!b) return;
+            const paid = getPaidSum(b);
+            const totalFinal = b.totalAmount + (b.extraGuestFeeAdded || 0);
+            const rem = totalFinal - paid;
+            const sym = brandInfo.currency || "ل.س";
+            const container = document.getElementById('printContainer');
+
+            document.getElementById('btnFmtA4').className = fmt === 'a4' ? "bg-slate-900 text-white px-3 py-1 rounded-lg text-xs font-bold" : "bg-gray-200 text-gray-800 px-3 py-1 rounded-lg text-xs font-bold";
+            document.getElementById('btnFmtThermal').className = fmt === 'thermal' ? "bg-slate-900 text-white px-3 py-1 rounded-lg text-xs font-bold" : "bg-gray-200 text-gray-800 px-3 py-1 rounded-lg text-xs font-bold";
+
+            if (fmt === 'thermal') {
+                container.className = "thermal-mode border border-dashed border-gray-400 p-3 mx-auto text-center font-mono";
+                container.innerHTML = `
+                    <h2 class="font-bold text-sm">🏰 ${brandInfo.name}</h2>
+                    <p class="text-[10px] text-gray-600">إيصال حجز ودفعات</p>
+                    <hr class="border-dashed border-gray-400 my-2">
+                    <div class="text-right space-y-1 text-[11px]">
+                        <p>رقم الحجز: #${b.id}</p>
+                        <p>العميل: ${b.clientName}</p>
+                        <p>الهاتف: ${b.clientPhone}</p>
+                        <p>الصالة: ${b.hallId} (${b.timeSlot})</p>
+                        <p>التاريخ: ${b.eventDate}</p>
+                        <hr class="border-dashed border-gray-300 my-1">
+                        <p>الإجمالي: ${totalFinal.toLocaleString()} ${sym}</p>
+                        <p>المدفوع: ${paid.toLocaleString()} ${sym}</p>
+                        <p class="font-bold">المتبقي: ${rem.toLocaleString()} ${sym}</p>
+                    </div>
+                `;
+            } else {
+                container.className = "p-4 space-y-3 text-xs";
+                container.innerHTML = `
+                    <div class="text-center border-b pb-3 space-y-1">
+                        <h2 class="text-base font-extrabold text-amber-800">🏰 ${brandInfo.name}</h2>
+                        <p class="text-[11px] text-gray-600">${brandInfo.sub}</p>
+                        <h3 class="text-sm font-bold text-slate-800 pt-1">عقد حجز قاعة مناسبات</h3>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 bg-gray-50 p-3 rounded-lg border text-[11px]">
+                        <p><strong>اسم العميل:</strong> ${b.clientName}</p>
+                        <p><strong>رقم الهاتف:</strong> ${b.clientPhone}</p>
+                        <p><strong>القاعة المحجوزة:</strong> ${b.hallId}</p>
+                        <p><strong>الفترة الزمنية:</strong> ${b.timeSlot}</p>
+                        <p><strong>تاريخ الحفل:</strong> ${b.eventDate}</p>
+                        <p><strong>عدد المدعوين:</strong> ${b.guestCount} شخص</p>
+                    </div>
+                    <div class="p-2 border rounded text-[11px] bg-gray-50">
+                        <strong>الخدمات الإضافية المختارة:</strong> ${(b.services && b.services.length > 0) ? b.services.join('، ') : 'لا توجد خدمات إضافية'}
+                    </div>
+                    <div class="border-t pt-2 space-y-1 text-[11px]">
+                        <p><strong>إجمالي قيمة العقد:</strong> ${totalFinal.toLocaleString()} ${sym}</p>
+                        <p><strong>إجمالي المدفوع (العربون والدفعات):</strong> ${paid.toLocaleString()} ${sym}</p>
+                        <p class="text-red-700 font-bold"><strong>المبلغ المتبقي ذمّة على العميل:</strong> ${rem.toLocaleString()} ${sym}</p>
+                    </div>
+                    <div class="pt-6 grid grid-cols-2 text-center text-xs">
+                        <div><p>توقيع الإدارة</p><div class="h-10"></div></div>
+                        <div><p>توقيع العميل</p><div class="h-10"></div></div>
+                    </div>
+                `;
+            }
+        }
+
+        // تصدير واستيراد تصاريح الباب
+        function openExportPassModal(id) {
+            const b = bookings.find(x => x.id === id);
+            if (!b) return;
+            const data = { type: "HALL_GATE_PASS", bookingId: b.id, hallId: b.hallId, eventDate: b.eventDate, timeSlot: b.timeSlot, clientName: b.clientName, allowedGuests: b.guestCount, actualGuests: b.actualGuests || 0 };
+            document.getElementById('exportedPassText').value = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+            openModal('modalExportPass');
+        }
+
+        function openGateImportModal() { document.getElementById('inputGatePassCode').value = ''; openModal('modalGateImport'); }
+        function processGateImport() {
+            try {
+                const data = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('inputGatePassCode').value.trim()))));
+                if (data.type !== "HALL_GATE_PASS") throw new Error();
+                activeGatePass = data;
+                localStorage.setItem('elba_worker_gate_pass', JSON.stringify(activeGatePass));
+                closeModal('modalGateImport');
+                renderWorkerGateBoard();
+                alert("✅ تم الاستيراد وتفعيل البوابة!");
+            } catch(e) { alert("❌ الكود غير صالح."); }
+        }
+
+        function openGateExportModal() {
+            if (!activeGatePass) return;
+            const r = { type: "HALL_ATTENDANCE_REPORT", bookingId: activeGatePass.bookingId, hallId: activeGatePass.hallId, actualGuests: activeGatePass.actualGuests || 0 };
+            document.getElementById('exportedReportText').value = btoa(unescape(encodeURIComponent(JSON.stringify(r))));
+            openModal('modalGateExport');
+        }
+
+        function openAdminImportReportModal() { document.getElementById('inputAdminReportCode').value = ''; openModal('modalAdminImportReport'); }
+        function processAdminReportImport() {
+            try {
+                const rep = JSON.parse(decodeURIComponent(escape(atob(document.getElementById('inputAdminReportCode').value.trim()))));
+                const b = bookings.find(x => x.id === rep.bookingId);
+                if (!b) return;
+                b.actualGuests = rep.actualGuests;
+                if (b.actualGuests > b.guestCount) {
+                    const excess = b.actualGuests - b.guestCount;
+                    b.extraGuestFeeAdded = excess * 50000;
+                } else { b.extraGuestFeeAdded = 0; }
+                saveBookings(); renderBookings(); closeModal('modalAdminImportReport');
+                alert("✅ تم تحديث حضور الباب ومالية الفاتورة بنجاح!");
+            } catch(e) { alert("❌ التقرير غير صالح."); }
+        }
+
+        function renderWorkerGateBoard() {
+            const board = document.getElementById('gateActivePassBoard');
+            const empty = document.getElementById('gateEmptyPassMsg');
+            const expBtn = document.getElementById('btnExportToAdmin');
+            if (!activeGatePass) { board.classList.add('hidden'); expBtn.classList.add('hidden'); empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden'); board.classList.remove('hidden'); expBtn.classList.remove('hidden');
+            document.getElementById('workerHallName').innerText = activeGatePass.hallId;
+            document.getElementById('workerEventDate').innerText = activeGatePass.eventDate;
+            document.getElementById('workerTimeSlot').innerText = activeGatePass.timeSlot;
+            document.getElementById('workerClientName').innerText = activeGatePass.clientName;
+            document.getElementById('workerAllowedGuests').innerText = activeGatePass.allowedGuests;
+            document.getElementById('workerActualGuests').innerText = activeGatePass.actualGuests || 0;
+            document.getElementById('workerRemainingGuests').innerText = Math.max(0, activeGatePass.allowedGuests - (activeGatePass.actualGuests || 0));
+        }
+
+        function promptWorkerIncrement() {
+            const c = parseInt(prompt("عدد الداخلين:", "1"));
+            if (c > 0) { activeGatePass.actualGuests = (activeGatePass.actualGuests || 0) + c; localStorage.setItem('elba_worker_gate_pass', JSON.stringify(activeGatePass)); renderWorkerGateBoard(); }
+        }
+        function workerIncrementGuests(v) {
+            if (!activeGatePass) return;
+            activeGatePass.actualGuests = Math.max(0, (activeGatePass.actualGuests || 0) + v);
+            localStorage.setItem('elba_worker_gate_pass', JSON.stringify(activeGatePass));
+            renderWorkerGateBoard();
+        }
+
+        function openEditBookingModal(id) {
+            const b = bookings.find(x => x.id === id);
+            if (!b) return;
+            document.getElementById('editBId').value = b.id;
+            document.getElementById('editClientName').value = b.clientName;
+            document.getElementById('editClientPhone').value = b.clientPhone;
+            document.getElementById('editEventDate').value = b.eventDate;
+            document.getElementById('editTimeSlot').value = b.timeSlot;
+            document.getElementById('editGuestCount').value = b.guestCount;
+            document.getElementById('editNotes').value = b.notes || '';
+            const sym = brandInfo.currency || "ل.س";
+            document.getElementById('editHallSelect').innerHTML = halls.map(h => `<option value="${h.name}" data-capacity="${h.capacity}" data-price="${h.price}" ${h.name === b.hallId ? 'selected' : ''}>${h.name} (${h.price.toLocaleString()} ${sym})</option>`).join('');
+            openModal('modalEditBooking');
+        }
+        function calculateEditTotal() {
+            const sel = document.getElementById('editHallSelect');
+            if (!sel || sel.selectedIndex === -1) return;
+            let price = parseFloat(sel.options[sel.selectedIndex].getAttribute('data-price')) || 0;
+            if (document.getElementById('editTimeSlot').value === 'يوم كامل') price *= 1.8;
+            document.getElementById('editTotalAmount').value = price;
+        }
+        function saveEditedBooking(e) {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('editBId').value);
+            const b = bookings.find(x => x.id === id);
+            if (!b) return;
+            b.clientName = document.getElementById('editClientName').value.trim();
+            b.clientPhone = document.getElementById('editClientPhone').value.trim();
+            b.hallId = document.getElementById('editHallSelect').value;
+            b.eventDate = document.getElementById('editEventDate').value;
+            b.timeSlot = document.getElementById('editTimeSlot').value;
+            b.guestCount = parseInt(document.getElementById('editGuestCount').value) || 0;
+            b.totalAmount = parseFloat(document.getElementById('editTotalAmount').value) || 0;
+            b.notes = document.getElementById('editNotes').value.trim();
+            saveBookings(); closeModal('modalEditBooking'); renderBookings(); alert("✅ تم التعديل بنجاح!");
+        }
+
+        function openVisaCardModal(id) {
+            const b = bookings.find(x => x.id === id);
+            if (!b) return;
+            document.getElementById('visaCardContainer').innerHTML = `
+                <div class="visa-card text-right font-sans">
+                    <div class="flex justify-between items-start"><div><span class="text-[11px] text-amber-400 font-extrabold block">🏰 ${brandInfo.name}</span><span class="text-[10px] text-slate-300 block font-bold">${b.hallId}</span></div><span class="text-[9px] bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full font-bold">${b.timeSlot}</span></div>
+                    <div class="space-y-0.5 my-1"><span class="text-[9px] text-slate-400 block">صاحب الحفل:</span><strong class="text-xs text-white block truncate">${b.clientName}</strong><span class="text-[10px] text-amber-200 block font-bold">📅 ${b.eventDate}</span></div>
+                    <div class="flex justify-between items-end border-t border-slate-700 pt-1.5"><span class="font-mono text-[8px] text-slate-400">ID: ${b.id}</span><div id="visa_qr_${b.id}" class="bg-white p-1 rounded"></div></div>
+                </div>`;
+            setTimeout(() => { new QRCode(document.getElementById(`visa_qr_${b.id}`), { text: String(b.id), width: 44, height: 44 }); }, 50);
+            openModal('modalVisaCard');
+        }
+
+        function openPaymentsModal(id) {
+            const b = bookings.find(x => x.id === id);
+            if (!b) return;
+            document.getElementById('payBookingId').value = b.id;
+            const paid = getPaidSum(b), tot = b.totalAmount + (b.extraGuestFeeAdded || 0), rem = tot - paid, sym = brandInfo.currency || "ل.س";
+            document.getElementById('payModalTotal').innerText = tot.toLocaleString() + ' ' + sym;
+            document.getElementById('payModalPaid').innerText = paid.toLocaleString() + ' ' + sym;
+            document.getElementById('payModalRem').innerText = rem.toLocaleString() + ' ' + sym;
+            document.getElementById('installmentsList').innerHTML = (!b.payments || b.payments.length === 0) ? `<p class="text-center text-xs text-slate-500">لا توجد دفعات</p>` : b.payments.map((p, idx) => `<div class="bg-slate-950 p-2.5 rounded-xl flex justify-between items-center text-xs"><div><strong class="text-emerald-400">دفعة #${idx+1}: ${p.amount.toLocaleString()} ${sym}</strong><span class="text-[10px] text-slate-400 block">${p.date}</span></div><button onclick="deleteInstallment(${b.id}, ${p.id})" class="text-rose-400 text-[10px]">حذف</button></div>`).join('');
+            openModal('modalPayments');
+        }
+
+        function addInstallment(e) {
+            e.preventDefault();
+            const bId = parseInt(document.getElementById('payBookingId').value);
+            const amt = parseFloat(document.getElementById('newPayAmount').value) || 0;
+            const b = bookings.find(x => x.id === bId);
+            if (!b) return;
+            b.payments.push({ id: Date.now(), amount: amt, date: new Date().toISOString().split('T')[0], note: 'دفعة إضافية' });
+            saveBookings(); document.getElementById('newPayAmount').value = ''; openPaymentsModal(bId); renderBookings();
+        }
+
+        function deleteInstallment(bId, pId) {
+            const b = bookings.find(x => x.id === bId);
+            if (!b) return;
+            b.payments = b.payments.filter(p => p.id !== pId);
+            saveBookings(); openPaymentsModal(bId); renderBookings();
+        }
+
+        function deleteBooking(id) {
+            if (confirm("حذف الحجز نهائياً؟")) { bookings = bookings.filter(b => b.id !== id); saveBookings(); renderBookings(); }
+        }
+
+        function changeMonth(d) { currentCalDate.setMonth(currentCalDate.getMonth() + d); renderCalendar(); }
+        function renderCalendar() {
+            const y = currentCalDate.getFullYear(), m = currentCalDate.getMonth();
+            document.getElementById('calendarMonthLabel').innerText = `${["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"][m]} ${y}`;
+            const first = new Date(y, m, 1).getDay(), days = new Date(y, m+1, 0).getDate(), grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+            for (let i = 0; i < first; i++) grid.innerHTML += `<div></div>`;
+            for (let d = 1; d <= days; d++) {
+                const dateStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const dayB = bookings.filter(b => b.eventDate === dateStr);
+                grid.innerHTML += `<button onclick="showDay('${dateStr}')" class="p-2.5 rounded-xl border ${dayB.length > 0 ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/10 text-emerald-300'} text-xs font-bold">${d}</button>`;
+            }
+        }
+        function showDay(d) {
+            const box = document.getElementById('selectedDayDetails'), list = document.getElementById('selectedDayList'), dayB = bookings.filter(b => b.eventDate === d);
+            document.getElementById('selectedDayTitle').innerText = `حجوزات (${d}):`;
+            box.classList.remove('hidden');
+            list.innerHTML = dayB.length === 0 ? `<p class="text-emerald-400">متاحة بالكامل.</p>` : dayB.map(b => `<div class="bg-slate-900 p-2 rounded">${b.hallId} (${b.timeSlot}) - العميل: ${b.clientName}</div>`).join('');
+        }
+
+        function addExpense(e) {
+            e.preventDefault();
+            expenses.unshift({ id: Date.now(), title: document.getElementById('expTitle').value.trim(), amount: parseFloat(document.getElementById('expAmount').value) || 0, date: document.getElementById('expDate').value });
+            localStorage.setItem('elba_pro_expenses', JSON.stringify(expenses)); e.target.reset(); renderFinance();
+        }
+        function deleteExpense(id) { expenses = expenses.filter(x => x.id !== id); localStorage.setItem('elba_pro_expenses', JSON.stringify(expenses)); renderFinance(); }
+        function renderFinance() {
+            const sym = brandInfo.currency || "ل.س";
+            document.getElementById('expensesTableBody').innerHTML = expenses.length === 0 ? `<tr><td colspan="4" class="p-4 text-center text-slate-500">لا توجد مصاريف</td></tr>` : expenses.map(ex => `<tr><td class="p-3 text-white">${ex.title}</td><td class="p-3">${ex.date}</td><td class="p-3 text-rose-400 font-bold">${ex.amount.toLocaleString()} ${sym}</td><td class="p-3 text-center"><button onclick="deleteExpense(${ex.id})" class="text-rose-400">🗑️</button></td></tr>`).join('');
+        }
+
+        function renderSettings() {
+            document.getElementById('inputBrandName').value = brandInfo.name;
+            document.getElementById('inputCurrency').value = brandInfo.currency || "ل.س";
+            document.getElementById('inputAdminPin').value = brandInfo.pin || "1234";
+
+            const mId = getMachineId();
+            const setEl = document.getElementById('displayMachineIdSettings');
+            if (setEl) setEl.innerText = mId;
+
+            const licenseBox = document.getElementById('licenseStatusBox');
+            if (licenseData.activated) {
+                licenseBox.innerHTML = `<span class="text-emerald-400">✔ المنصة مفعلة رسمياً ونهائياً على هذا الجهاز.</span>`;
+            } else {
+                const now = new Date().getTime();
+                const rem = Math.ceil((15 * 24 * 60 * 60 * 1000 - (now - licenseData.installDate)) / (24 * 60 * 60 * 1000));
+                licenseBox.innerHTML = `<span class="text-amber-400">⚠️ تعمل ضمن النسخة التجريبية. الأيام المتبقية: (${Math.max(0, rem)} يوم).</span>`;
+            }
+
+            document.getElementById('hallsSettingsList').innerHTML = halls.map((h, i) => `<div class="bg-slate-950 p-2.5 rounded-xl flex justify-between items-center text-xs"><span><strong>${h.name}</strong> (السعة: ${h.capacity})</span><button onclick="deleteHall(${i})" class="text-rose-400">🗑️</button></div>`).join('');
+            document.getElementById('servicesSettingsList').innerHTML = services.map((s, i) => `<div class="bg-slate-950 p-2.5 rounded-xl flex justify-between items-center text-xs"><span><strong>${s.name}</strong></span><button onclick="deleteService(${i})" class="text-rose-400">🗑️</button></div>`).join('');
+        }
+
+        function saveBrandSettings(e) {
+            e.preventDefault();
+            brandInfo.name = document.getElementById('inputBrandName').value.trim();
+            brandInfo.currency = document.getElementById('inputCurrency').value;
+            brandInfo.pin = document.getElementById('inputAdminPin').value.trim() || "1234";
+            localStorage.setItem('elba_pro_brand', JSON.stringify(brandInfo));
+            applyBrandInfo(); updateCurrencySymbols(); alert("✅ تم الحفظ!");
+        }
+
+        function applyBrandInfo() {
+            document.getElementById('headerBrandName').innerText = brandInfo.name;
+            document.getElementById('headerBrandSub').innerText = brandInfo.sub;
+            document.getElementById('pageTitle').innerText = `${brandInfo.name} - نظام الإدارة`;
+        }
+
+        function openHallModal() { openModal('modalHall'); }
+        function saveHall(e) {
+            e.preventDefault();
+            halls.push({ name: document.getElementById('editHallName').value, capacity: parseInt(document.getElementById('editHallCapacity').value), price: parseFloat(document.getElementById('editHallPrice').value), features: document.getElementById('editHallFeatures').value });
+            localStorage.setItem('elba_pro_halls', JSON.stringify(halls)); closeModal('modalHall'); renderSettings();
+        }
+        function deleteHall(i) { halls.splice(i, 1); localStorage.setItem('elba_pro_halls', JSON.stringify(halls)); renderSettings(); }
+
+        function openServiceModal() { openModal('modalService'); }
+        function saveService(e) {
+            e.preventDefault();
+            services.push({ name: document.getElementById('editServiceName').value, type: document.getElementById('editServiceType').value, price: parseFloat(document.getElementById('editServicePrice').value) });
+            localStorage.setItem('elba_pro_services', JSON.stringify(services)); closeModal('modalService'); renderSettings();
+        }
+        function deleteService(i) { services.splice(i, 1); localStorage.setItem('elba_pro_services', JSON.stringify(services)); renderSettings(); }
+
+        // التشغيل الأولي
+        applyBrandInfo();
+        updateCurrencySymbols();
+        checkLicense();
+        if (localStorage.getItem('elba_app_mode') === 'gate') { switchToGateMode(); }
+        else { initBookingForm(); renderBookings(); }
+    </script>
+</body>
+</html>
